@@ -7,6 +7,7 @@ import { LogOut } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { InstallAppButton } from "./InstallAppButton";
 
 const Navbar = () => {
   const { resolvedTheme, setTheme } = useTheme();
@@ -44,6 +45,7 @@ const Navbar = () => {
             <p className="hidden sm:flex px-2 text-xs font-medium text-primary rounded-xl items-center bg-primary/20 py-1">
               {email}
             </p>
+            <InstallAppButton />
             <AnimatedThemeToggler
               theme={resolvedTheme === "dark" ? "dark" : "light"}
               onThemeChange={setTheme}
