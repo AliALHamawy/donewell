@@ -8,12 +8,22 @@ import {
     ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+export const dynamic = "force-dynamic";
 
-const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE, {
-    auth: { persistSession: false },
-});
+function getSupabaseAdmin() {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !serviceRoleKey) {
+        throw new Error(
+            "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables."
+        );
+    }
+
+    return createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false },
+    });
+}
 
 function hashToken(token: string): string {
     return crypto.createHash("sha256").update(token).digest("hex");
@@ -29,6 +39,7 @@ async function resolveUserIdFromAuthHeader(
     const rawToken = authHeader.slice("Bearer ".length).trim();
     if (!rawToken) return null;
 
+    const supabaseAdmin = getSupabaseAdmin();
     const tokenHash = hashToken(rawToken);
 
     const { data, error } = await supabaseAdmin
@@ -186,6 +197,7 @@ function createMcpServer(userId: string) {
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const { name, arguments: rawArgs } = request.params;
         const args = (rawArgs ?? {}) as Record<string, any>;
+        const supabaseAdmin = getSupabaseAdmin();
 
         try {
             switch (name) {
@@ -376,6 +388,7 @@ function createMcpServer(userId: string) {
 
     return server;
 }
+
 export async function POST(req: Request) {
     const userId = await resolveUserIdFromAuthHeader(
         req.headers.get("Authorization")
@@ -401,6 +414,7 @@ export async function POST(req: Request) {
         await server.close();
     }
 }
+
 export async function GET() {
     return NextResponse.json({
         status: "ok",
