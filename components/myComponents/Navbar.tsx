@@ -3,16 +3,18 @@
 import { useTheme } from "@/components/myComponents/ThemeProvider";
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import Logo from "@/components/myComponents/Logo";
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { InstallAppButton } from "./InstallAppButton";
+import McpTokensDialog from "@/components/myComponents/McpTokensDialog";
 
 const Navbar = () => {
   const { resolvedTheme, setTheme } = useTheme();
   const router = useRouter();
   const [email, setEmail] = useState<string>("User");
+  const [mcpOpen, setMcpOpen] = useState<boolean>(false);
 
   // جلب البريد الإلكتروني للمستخدم الحالي عند تحميل الـ Navbar
   useEffect(() => {
@@ -46,13 +48,23 @@ const Navbar = () => {
               {email}
             </p>
             <InstallAppButton />
+            <button
+              type="button"
+              onClick={() => setMcpOpen(true)}
+              title="MCP AI Integration"
+              aria-label="Open MCP tokens dialog"
+              className="flex p-2 size-8 rounded-sm items-center justify-center transition-all duration-300 hover:bg-primary/25 cursor-pointer text-muted-foreground hover:text-foreground"
+            >
+              <KeyRound className="size-4 text-emerald-400" />
+            </button>
             <AnimatedThemeToggler
               theme={resolvedTheme === "dark" ? "dark" : "light"}
               onThemeChange={setTheme}
               className="flex p-2 size-8 rounded-sm items-center transition-all duration-300 hover:bg-primary/25 cursor-pointer"
             />
-            <button 
-              className="flex p-2 size-8 rounded-sm items-center transition-all duration-300 hover:bg-primary/25 cursor-pointer text-muted-foreground hover:text-foreground" 
+            <button
+              type="button"
+              className="flex p-2 size-8 rounded-sm items-center transition-all duration-300 hover:bg-primary/25 cursor-pointer text-muted-foreground hover:text-foreground"
               onClick={handleLogout}
               title="Sign out"
             >
@@ -61,6 +73,8 @@ const Navbar = () => {
           </div>
         </div>
       </div>
+
+      <McpTokensDialog open={mcpOpen} onOpenChange={setMcpOpen} />
     </>
   );
 };
