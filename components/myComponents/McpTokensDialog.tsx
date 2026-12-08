@@ -186,14 +186,14 @@ const McpTokensDialog = ({ open, onOpenChange }: McpTokensDialogProps) => {
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-[480px] bg-card border-border">
-                <DialogHeader>
-                    <div className="flex items-center gap-2.5">
-                        <div className="flex size-9 items-center justify-center rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-400">
+            <DialogContent className="w-full max-w-[calc(100%-2rem)] sm:max-w-[480px] overflow-hidden bg-card border-border">
+                <DialogHeader className="min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-400">
                             <Terminal className="size-4" />
                         </div>
-                        <div>
-                            <DialogTitle className="text-xl font-bold">
+                        <div className="min-w-0">
+                            <DialogTitle className="text-xl font-bold truncate">
                                 MCP Integration
                             </DialogTitle>
                             <DialogDescription className="text-muted-foreground text-sm">
@@ -203,22 +203,22 @@ const McpTokensDialog = ({ open, onOpenChange }: McpTokensDialogProps) => {
                     </div>
                 </DialogHeader>
 
-                <div className="space-y-4 pt-2">
-                    {error && <p className="text-rose-500 text-xs">{error}</p>}
+                <div className="min-w-0 space-y-4 pt-2">
+                    {error && <p className="text-rose-500 text-xs break-words">{error}</p>}
 
                     {/* MCP Endpoint */}
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 space-y-1.5">
                         <span className="text-xs font-medium text-muted-foreground">
                             MCP Server Endpoint
                         </span>
-                        <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2">
-                            <code className="flex-1 truncate font-mono text-xs text-foreground">
+                        <div className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-background px-3 py-2">
+                            <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">
                                 {mcpEndpoint}
                             </code>
                             <button
                                 type="button"
                                 onClick={() => handleCopy(mcpEndpoint, "url")}
-                                className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                                className="inline-flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
                                 title="Copy MCP URL"
                             >
                                 {copiedType === "url" ? (
@@ -232,18 +232,18 @@ const McpTokensDialog = ({ open, onOpenChange }: McpTokensDialogProps) => {
 
                     {/* Newly created token alert */}
                     {newlyCreatedToken && (
-                        <div className="space-y-2 rounded-md border border-emerald-500/50 bg-emerald-500/10 p-3">
+                        <div className="min-w-0 space-y-2 rounded-md border border-emerald-500/50 bg-emerald-500/10 p-3">
                             <p className="text-xs font-medium text-emerald-400">
                                 Save this token now — it won&apos;t be displayed again:
                             </p>
-                            <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-background px-2.5 py-1.5">
-                                <code className="flex-1 truncate font-mono text-xs text-emerald-300">
+                            <div className="flex min-w-0 items-center gap-2 rounded-md border border-emerald-500/30 bg-background px-2.5 py-1.5">
+                                <code className="min-w-0 flex-1 truncate font-mono text-xs text-emerald-300">
                                     {newlyCreatedToken}
                                 </code>
                                 <button
                                     type="button"
                                     onClick={() => handleCopy(newlyCreatedToken, "token")}
-                                    className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/30 transition-colors cursor-pointer"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/30 transition-colors cursor-pointer"
                                 >
                                     {copiedType === "token" ? (
                                         <>
@@ -262,19 +262,19 @@ const McpTokensDialog = ({ open, onOpenChange }: McpTokensDialogProps) => {
                     )}
 
                     {/* Create token form */}
-                    <form onSubmit={handleCreateToken} className="flex gap-2">
+                    <form onSubmit={handleCreateToken} className="flex min-w-0 gap-2">
                         <input
                             type="text"
                             placeholder="Token name (e.g. Gemini, Cursor)"
                             value={label}
                             onChange={(e) => setLabel(e.target.value)}
                             disabled={isCreating}
-                            className="flex-1 rounded-md border border-emerald-500/50 bg-background px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-foreground placeholder:text-muted-foreground disabled:opacity-50"
+                            className="min-w-0 flex-1 rounded-md border border-emerald-500/50 bg-background px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-foreground placeholder:text-muted-foreground disabled:opacity-50"
                         />
                         <button
                             type="submit"
                             disabled={isCreating}
-                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm rounded-md bg-emerald-500 text-black hover:bg-emerald-600 transition-colors cursor-pointer disabled:opacity-50 font-semibold shrink-0"
+                            className="inline-flex shrink-0 items-center justify-center gap-1.5 px-4 py-2 text-sm rounded-md bg-emerald-500 text-black hover:bg-emerald-600 transition-colors cursor-pointer disabled:opacity-50 font-semibold"
                         >
                             {isCreating ? (
                                 <>
@@ -291,7 +291,7 @@ const McpTokensDialog = ({ open, onOpenChange }: McpTokensDialogProps) => {
                     </form>
 
                     {/* Active tokens list */}
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                         <span className="text-xs font-medium text-muted-foreground">
                             Active Tokens ({tokens.length})
                         </span>
@@ -310,13 +310,13 @@ const McpTokensDialog = ({ open, onOpenChange }: McpTokensDialogProps) => {
                                 tokens.map((token) => (
                                     <div
                                         key={token.id}
-                                        className="flex items-center justify-between rounded-md border border-border bg-background/70 px-3 py-2"
+                                        className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-background/70 px-3 py-2"
                                     >
-                                        <div className="min-w-0">
+                                        <div className="min-w-0 flex-1">
                                             <p className="truncate text-sm font-medium text-foreground">
                                                 {token.name}
                                             </p>
-                                            <p className="font-mono text-[11px] text-muted-foreground">
+                                            <p className="truncate font-mono text-[11px] text-muted-foreground">
                                                 {token.token_prefix}
                                                 {token.last_used_at
                                                     ? ` • Last used ${new Date(
@@ -331,7 +331,7 @@ const McpTokensDialog = ({ open, onOpenChange }: McpTokensDialogProps) => {
                                             disabled={revokingId === token.id}
                                             onClick={() => handleRevokeToken(token.id)}
                                             title="Revoke token"
-                                            className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-rose-500/10 hover:text-rose-400 transition-colors cursor-pointer disabled:opacity-50"
+                                            className="inline-flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-rose-500/10 hover:text-rose-400 transition-colors cursor-pointer disabled:opacity-50"
                                         >
                                             {revokingId === token.id ? (
                                                 <Loader2 className="size-4 animate-spin" />

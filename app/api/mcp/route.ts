@@ -395,9 +395,15 @@ export async function POST(req: Request) {
     );
 
     if (!userId) {
+        const origin = new URL(req.url).origin;
         return NextResponse.json(
             { error: "Invalid or missing MCP token" },
-            { status: 401 }
+            {
+                status: 401,
+                headers: {
+                    "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+                },
+            }
         );
     }
 
