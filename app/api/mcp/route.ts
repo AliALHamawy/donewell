@@ -408,17 +408,13 @@ export async function POST(req: Request) {
     }
 
     const transport = new WebStandardStreamableHTTPServerTransport({
-        sessionIdGenerator: undefined, // وضع stateless مناسب لـ Next.js Route Handlers
+        sessionIdGenerator: undefined,
     });
 
     const server = createMcpServer(userId);
     await server.connect(transport);
 
-    try {
-        return await transport.handleRequest(req);
-    } finally {
-        await server.close();
-    }
+    return await transport.handleRequest(req);
 }
 
 export async function GET() {
