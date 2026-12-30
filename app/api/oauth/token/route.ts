@@ -52,6 +52,13 @@ export async function POST(req: Request) {
     }
 
     if (!clientId || !clientSecret) {
+      console.warn("[oauth/token] missing_client_credentials", {
+        hasClientId: Boolean(clientId),
+        hasClientSecret: Boolean(clientSecret),
+        authScheme: authHeader?.split(" ")[0] || "none",
+        contentType,
+      });
+
       return NextResponse.json(
         {
           error: "invalid_client",
@@ -74,6 +81,15 @@ export async function POST(req: Request) {
       !connector ||
       !verifySecret(clientSecret, connector.client_secret_hash)
     ) {
+      console.warn("[oauth/token] invalid_client", {
+        hasClientId: Boolean(clientId),
+        hasClientSecret: Boolean(clientSecret),
+        authScheme: authHeader?.split(" ")[0] || "none",
+        contentType,
+        connectorFound: Boolean(connector),
+        connectorError: connectorError?.message || null,
+      });
+
       return NextResponse.json(
         {
           error: "invalid_client",
