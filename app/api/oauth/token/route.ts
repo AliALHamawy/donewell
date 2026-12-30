@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { sha256Hex, verifySecret } from "@/lib/mcp-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -10,10 +11,6 @@ function getSupabaseAdmin() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { persistSession: false } }
   );
-}
-
-function sha256Hex(value: string): string {
-  return crypto.createHash("sha256").update(value).digest("hex");
 }
 
 function base64UrlSha256(verifier: string): string {
@@ -40,7 +37,6 @@ export async function POST(req: Request) {
       params = await req.json();
     }
 
-    // استخراج client_id و client_secret من Body أو من Basic Auth Header
     let clientId = params.client_id;
     let clientSecret = params.client_secret;
 
@@ -55,12 +51,34 @@ export async function POST(req: Request) {
       clientSecret = clientSecret || basicSecret;
     }
 
+    if (!clientId || !clientSecret) {
+      return NextResponse.json(
+        {
+          error: "invalid_client",
+          error_description: "Missing client credentials",
+        },
+        { status: 401 }
+      );
+    }
+
+    const supabaseAdmin = getSupabaseAdmin();
+
+    const { data: connector, error: connectorError } = await supabaseAdmin
+      .from("mcp_connectors")
+      .select("id, user_id, name, client_secret_hash")
+      .eq("client_id", clientId)
+      .single();
+
     if (
-      clientId !== process.env.MCP_OAUTH_CLIENT_ID ||
-      clientSecret !== process.env.MCP_OAUTH_CLIENT_SECRET
+      connectorError ||
+      !connector ||
+      !verifySecret(clientSecret, connector.client_secret_hash)
     ) {
       return NextResponse.json(
-        { error: "invalid_client", error_description: "Invalid client credentials" },
+        {
+          error: "invalid_client",
+          error_description: "Invalid client credentials",
+        },
         { status: 401 }
       );
     }
@@ -80,8 +98,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "invalid_request" }, { status: 400 });
     }
 
-    const supabaseAdmin = getSupabaseAdmin();
-
     const { data: authCode, error: codeError } = await supabaseAdmin
       .from("oauth_codes")
       .select("*")
@@ -90,36 +106,47 @@ export async function POST(req: Request) {
 
     if (codeError || !authCode) {
       return NextResponse.json(
-        { error: "invalid_grant", error_description: "Code not found or already used" },
+        {
+          error: "invalid_grant",
+          error_description: "Code not found or already used",
+        },
         { status: 400 }
       );
     }
 
-    // حذف الكود فوراً لمنع إعادة استخدامه
     await supabaseAdmin.from("oauth_codes").delete().eq("code", code);
 
     if (new Date(authCode.expires_at) < new Date()) {
       return NextResponse.json(
-        { error: "invalid_grant", error_description: "Authorization code expired" },
+        {
+          error: "invalid_grant",
+          error_description: "Authorization code expired",
+        },
         { status: 400 }
       );
     }
 
     if (redirectUri && authCode.redirect_uri !== redirectUri) {
       return NextResponse.json(
-        { error: "invalid_grant", error_description: "Redirect URI mismatch" },
+        {
+          error: "invalid_grant",
+          error_description: "Redirect URI mismatch",
+        },
         { status: 400 }
       );
     }
 
-    // التحقق من PKCE إذا تم إرساله
     if (authCode.code_challenge) {
       if (!codeVerifier) {
         return NextResponse.json(
-          { error: "invalid_grant", error_description: "Missing code_verifier" },
+          {
+            error: "invalid_grant",
+            error_description: "Missing code_verifier",
+          },
           { status: 400 }
         );
       }
+
       const computed =
         authCode.code_challenge_method === "S256"
           ? base64UrlSha256(codeVerifier)
@@ -127,13 +154,15 @@ export async function POST(req: Request) {
 
       if (computed !== authCode.code_challenge) {
         return NextResponse.json(
-          { error: "invalid_grant", error_description: "Invalid code_verifier" },
+          {
+            error: "invalid_grant",
+            error_description: "Invalid code_verifier",
+          },
           { status: 400 }
         );
       }
     }
 
-    // توليد توكن MCP خاص بالمستخدم وحفظه في mcp_tokens
     const plainToken = `dw_mcp_${crypto.randomBytes(24).toString("hex")}`;
     const tokenHash = sha256Hex(plainToken);
     const tokenPrefix = `${plainToken.slice(0, 14)}...`;
@@ -142,7 +171,7 @@ export async function POST(req: Request) {
       .from("mcp_tokens")
       .insert({
         user_id: authCode.user_id,
-        name: "Gemini OAuth",
+        name: connector.name,
         token_hash: tokenHash,
         token_prefix: tokenPrefix,
       });
@@ -150,6 +179,11 @@ export async function POST(req: Request) {
     if (tokenInsertError) {
       throw tokenInsertError;
     }
+
+    await supabaseAdmin
+      .from("mcp_connectors")
+      .update({ last_used_at: new Date().toISOString() })
+      .eq("id", connector.id);
 
     return NextResponse.json({
       access_token: plainToken,

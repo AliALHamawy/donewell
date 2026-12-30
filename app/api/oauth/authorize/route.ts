@@ -40,8 +40,18 @@ export async function POST(req: Request) {
             code_challenge_method,
         } = body;
 
-        const expectedClientId = process.env.MCP_OAUTH_CLIENT_ID;
-        if (!client_id || client_id !== expectedClientId) {
+        if (!client_id) {
+            return NextResponse.json({ error: "Missing client_id" }, { status: 400 });
+        }
+
+        const { data: connector, error: connectorError } = await supabaseAdmin
+            .from("mcp_connectors")
+            .select("id, user_id, name")
+            .eq("client_id", client_id)
+            .eq("user_id", user.id)
+            .single();
+
+        if (connectorError || !connector) {
             return NextResponse.json({ error: "Invalid client_id" }, { status: 400 });
         }
 
