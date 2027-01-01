@@ -46,6 +46,12 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Folders Accent */
+  --color-folder-emerald: var(--folder-emerald);
+  --color-folder-sky: var(--folder-sky);
+  --color-folder-purple: var(--folder-purple);
+  --color-folder-amber: var(--folder-amber);
 }
 
 :root {
@@ -86,6 +92,12 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.627 0.194 149.214);
+
+  /* Folders Accent */
+  --folder-emerald: #059669;
+  --folder-sky: #0284c7;
+  --folder-purple: #9333ea;
+  --folder-amber: #d97706;
 }
 
 .dark {
@@ -126,6 +138,12 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 12%);
   --sidebar-ring: oklch(0.696 0.17 162.48);
+
+  /* Folders Accent */
+  --folder-emerald: #10b981;
+  --folder-sky: #0ea5e9;
+  --folder-purple: #a855f7;
+  --folder-amber: #f59e0b;
 }
 
 @layer base {

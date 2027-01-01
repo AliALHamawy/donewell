@@ -8,11 +8,58 @@ import type {
 } from "@/types/folders";
 
 export const FOLDER_ACCENT_COLORS = [
-    { label: "Emerald", value: "#10b981" },
-    { label: "Sky", value: "#0ea5e9" },
-    { label: "Purple", value: "#a855f7" },
-    { label: "Amber", value: "#f59e0b" },
+    {
+        key: "emerald",
+        label: "Emerald",
+        value: "emerald",
+        legacyHex: "#10b981",
+        textClass: "text-folder-emerald",
+        bgSoftClass: "bg-folder-emerald/12",
+        borderSoftClass: "border-folder-emerald/30",
+        swatchClass: "bg-folder-emerald",
+    },
+    {
+        key: "sky",
+        label: "Sky",
+        value: "sky",
+        legacyHex: "#0ea5e9",
+        textClass: "text-folder-sky",
+        bgSoftClass: "bg-folder-sky/12",
+        borderSoftClass: "border-folder-sky/30",
+        swatchClass: "bg-folder-sky",
+    },
+    {
+        key: "purple",
+        label: "Purple",
+        value: "purple",
+        legacyHex: "#a855f7",
+        textClass: "text-folder-purple",
+        bgSoftClass: "bg-folder-purple/12",
+        borderSoftClass: "border-folder-purple/30",
+        swatchClass: "bg-folder-purple",
+    },
+    {
+        key: "amber",
+        label: "Amber",
+        value: "amber",
+        legacyHex: "#f59e0b",
+        textClass: "text-folder-amber",
+        bgSoftClass: "bg-folder-amber/12",
+        borderSoftClass: "border-folder-amber/30",
+        swatchClass: "bg-folder-amber",
+    },
 ] as const;
+
+export type FolderAccentKey = (typeof FOLDER_ACCENT_COLORS)[number]["key"];
+
+export const getFolderAccent = (color?: string | null) => {
+    const normalized = (color ?? "").trim().toLowerCase();
+    return (
+        FOLDER_ACCENT_COLORS.find(
+            (item) => item.value === normalized || item.legacyHex === normalized
+        ) ?? FOLDER_ACCENT_COLORS[0]
+    );
+};
 
 export const slugifyFolderName = (name: string): string => {
     const base = name
@@ -83,7 +130,7 @@ export const createFolder = async (input: CreateFolderInput): Promise<Folder> =>
     }
 
     const baseSlug = slugifyFolderName(cleanName);
-    const color = input.color ?? FOLDER_ACCENT_COLORS[0].value;
+    const color = getFolderAccent(input.color).value;
 
     let { data, error } = await supabase
         .from("folders")
@@ -135,7 +182,7 @@ export const updateFolder = async (
     }
 
     if (typeof input.color === "string" && input.color.trim()) {
-        updates.color = input.color.trim();
+        updates.color = getFolderAccent(input.color).value;
     }
 
     if (Object.keys(updates).length === 0) {
@@ -165,3 +212,25 @@ export const deleteFolder = async (folderId: string): Promise<void> => {
 
     if (error) throw error;
 };
+
+export const formatFolderUpdatedLabel = (isoDate: string): string => {
+    const time = new Date(isoDate).getTime();
+    if (Number.isNaN(time)) return "Updated recently";
+
+    const diffSeconds = Math.max(0, Math.floor((Date.now() - time) / 1000));
+    if (diffSeconds < 60) return "Updated just now";
+
+    const diffMinutes = Math.floor(diffSeconds / 60);
+    if (diffMinutes < 60) return `Updated ${diffMinutes}m`;
+
+    const diffHours = Math.floor(diffMinutes / 60);
+    if (diffHours < 24) return `Updated ${diffHours}h`;
+
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays < 30) return `Updated ${diffDays}d`;
+
+    return `Updated ${new Date(time).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+    })}`;
+}
