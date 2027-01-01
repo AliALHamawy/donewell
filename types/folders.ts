@@ -11,6 +11,7 @@ export interface Folder {
     slug: string;
     color: string;
     is_default: boolean;
+    is_pinned: boolean;
     created_at: string;
     updated_at: string;
 }
@@ -23,9 +24,11 @@ export interface FolderWithCounts extends Folder {
 export interface CreateFolderInput {
     name: string;
     color?: FolderAccentColor | string;
+    is_pinned?: boolean;
 }
 
 export interface UpdateFolderInput {
     name?: string;
     color?: FolderAccentColor | string;
+    is_pinned?: boolean;
 }

@@ -92,6 +92,7 @@ export const listFoldersWithCounts = async (): Promise<FolderWithCounts[]> => {
             .from("folders")
             .select("*")
             .eq("user_id", userId)
+            .order("is_pinned", { ascending: false })
             .order("is_default", { ascending: false })
             .order("updated_at", { ascending: false }),
         supabase.from("tasks").select("folder_id").eq("user_id", userId),
@@ -116,6 +117,7 @@ export const listFoldersWithCounts = async (): Promise<FolderWithCounts[]> => {
 
     return (foldersRes.data ?? []).map((folder: Folder) => ({
         ...folder,
+        is_pinned: Boolean(folder.is_pinned),
         tasks_count: taskCounts.get(folder.id) ?? 0,
         notes_count: noteCounts.get(folder.id) ?? 0,
     }));
@@ -131,6 +133,7 @@ export const createFolder = async (input: CreateFolderInput): Promise<Folder> =>
 
     const baseSlug = slugifyFolderName(cleanName);
     const color = getFolderAccent(input.color).value;
+    const isPinned = Boolean(input.is_pinned);
 
     let { data, error } = await supabase
         .from("folders")
@@ -140,6 +143,7 @@ export const createFolder = async (input: CreateFolderInput): Promise<Folder> =>
             slug: baseSlug,
             color,
             is_default: false,
+            is_pinned: isPinned,
         })
         .select("*")
         .single();
@@ -154,6 +158,7 @@ export const createFolder = async (input: CreateFolderInput): Promise<Folder> =>
                 slug: `${baseSlug}-${suffix}`,
                 color,
                 is_default: false,
+                is_pinned: isPinned,
             })
             .select("*")
             .single();
@@ -183,6 +188,10 @@ export const updateFolder = async (
 
     if (typeof input.color === "string" && input.color.trim()) {
         updates.color = getFolderAccent(input.color).value;
+    }
+
+    if (typeof input.is_pinned === "boolean") {
+        updates.is_pinned = input.is_pinned;
     }
 
     if (Object.keys(updates).length === 0) {
@@ -233,4 +242,4 @@ export const formatFolderUpdatedLabel = (isoDate: string): string => {
         month: "short",
         day: "numeric",
     })}`;
-}
+};

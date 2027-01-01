@@ -1,29 +1,20 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import TaskHeading from "./TaskHeading";
 import NoFolders from "./NoFolders";
 import FolderCard from "./FolderCard";
 import AddFolderBtn from "./AddFolderBtn";
+import FolderDialog from "./FolderDialog";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { fetchFolders } from "@/store/slices/foldersSlice";
-import { FolderWithCounts } from "@/types/folders";
-import FolderDialog from "./FolderDialog";
+import type { FolderWithCounts } from "@/types/folders";
 
 const FoldersHub = () => {
-    const [dialogOpen, setDialogOpen] = useState(false);
-    const [editingFolder, setEditingFolder] = useState<FolderWithCounts | null>(null);
-
-    const handleOpenCreate = () => {
-        setEditingFolder(null);
-        setDialogOpen(true);
-    };
-
-    const handleOpenEdit = (folder: FolderWithCounts) => {
-        setEditingFolder(folder);
-        setDialogOpen(true);
-    };
     const dispatch = useAppDispatch();
     const { items: folders, status } = useAppSelector((state) => state.folders);
+
+    const [editingFolder, setEditingFolder] = useState<FolderWithCounts | null>(null);
 
     useEffect(() => {
         if (status === "idle") {
@@ -37,9 +28,14 @@ const FoldersHub = () => {
         <>
             <div className="w-full flex flex-col gap-15">
                 <div className="w-full flex justify-between items-end flex-col sm:flex-row gap-2">
-                    <TaskHeading title="YOUR WORKSPACE" subtitle="Everything, in its place." description="Group your tasks and notes into folders, then focus on one thing at a time." />
-                    <AddFolderBtn onOpenForm={handleOpenCreate} />
+                    <TaskHeading
+                        title="YOUR WORKSPACE"
+                        subtitle="Everything, in its place."
+                        description="Group your tasks and notes into folders, then focus on one thing at a time."
+                    />
+                    <AddFolderBtn />
                 </div>
+
                 {isLoading ? (
                     <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {[0, 1, 2].map((item) => (
@@ -54,17 +50,25 @@ const FoldersHub = () => {
                 ) : (
                     <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {folders.map((folder) => (
-                            <FolderCard folder={folder} key={folder.id} />
+                            <FolderCard
+                                key={folder.id}
+                                folder={folder}
+                                // onEdit={(target) => setEditingFolder(target)}
+                            />
                         ))}
                     </div>
                 )}
             </div>
+
             <FolderDialog
-                open={dialogOpen}
-                onOpenChange={setDialogOpen}
+                open={Boolean(editingFolder)}
+                onOpenChange={(open) => {
+                    if (!open) setEditingFolder(null);
+                }}
+                folderToEdit={editingFolder}
             />
         </>
-    )
-}
+    );
+};
 
-export default FoldersHub
+export default FoldersHub;
