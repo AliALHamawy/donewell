@@ -1,22 +1,36 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import TaskHeading from "./TaskHeading";
 import NoFolders from "./NoFolders";
 import FolderCard from "./FolderCard";
 import AddFolderBtn from "./AddFolderBtn";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { fetchFolders } from "@/store/slices/foldersSlice";
+import { FolderWithCounts } from "@/types/folders";
+import FolderDialog from "./FolderDialog";
 
 const FoldersHub = () => {
+    const [dialogOpen, setDialogOpen] = useState(false);
+    const [editingFolder, setEditingFolder] = useState<FolderWithCounts | null>(null);
+
+    const handleOpenCreate = () => {
+        setEditingFolder(null);
+        setDialogOpen(true);
+    };
+
+    const handleOpenEdit = (folder: FolderWithCounts) => {
+        setEditingFolder(folder);
+        setDialogOpen(true);
+    };
     const dispatch = useAppDispatch();
-    const {items: folders, status} = useAppSelector((state) => state.folders);
+    const { items: folders, status } = useAppSelector((state) => state.folders);
 
     useEffect(() => {
-        if(status === "idle") {
+        if (status === "idle") {
             dispatch(fetchFolders());
         }
     }, [dispatch, status]);
-    
+
     const isLoading = status === "idle" || status === "loading";
 
     return (
@@ -24,7 +38,7 @@ const FoldersHub = () => {
             <div className="w-full flex flex-col gap-15">
                 <div className="w-full flex justify-between items-end flex-col sm:flex-row gap-2">
                     <TaskHeading title="YOUR WORKSPACE" subtitle="Everything, in its place." description="Group your tasks and notes into folders, then focus on one thing at a time." />
-                    <AddFolderBtn />
+                    <AddFolderBtn onOpenForm={handleOpenCreate} />
                 </div>
                 {isLoading ? (
                     <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -40,11 +54,15 @@ const FoldersHub = () => {
                 ) : (
                     <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {folders.map((folder) => (
-                            <FolderCard folder={folder} key={folder.id}/>
+                            <FolderCard folder={folder} key={folder.id} />
                         ))}
                     </div>
                 )}
             </div>
+            <FolderDialog
+                open={dialogOpen}
+                onOpenChange={setDialogOpen}
+            />
         </>
     )
 }
