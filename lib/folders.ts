@@ -22,7 +22,7 @@ export const slugifyFolderName = (name: string): string => {
         .replace(/^-+|-+$/g, "");
 
     return base || "folder";
-}
+};
 
 const getCurrentUserId = async (): Promise<string> => {
     const {
@@ -35,9 +35,9 @@ const getCurrentUserId = async (): Promise<string> => {
     }
 
     return user.id;
-}
+};
 
-const listFoldersWithCounts = async (): Promise<FolderWithCounts[]> => {
+export const listFoldersWithCounts = async (): Promise<FolderWithCounts[]> => {
     const userId = await getCurrentUserId();
 
     const [foldersRes, tasksRes, notesRes] = await Promise.all([
@@ -49,7 +49,7 @@ const listFoldersWithCounts = async (): Promise<FolderWithCounts[]> => {
             .order("updated_at", { ascending: false }),
         supabase.from("tasks").select("folder_id").eq("user_id", userId),
         supabase.from("notes").select("folder_id").eq("user_id", userId),
-    ])
+    ]);
 
     if (foldersRes.error) throw foldersRes.error;
     if (tasksRes.error) throw tasksRes.error;
@@ -72,7 +72,7 @@ const listFoldersWithCounts = async (): Promise<FolderWithCounts[]> => {
         tasks_count: taskCounts.get(folder.id) ?? 0,
         notes_count: noteCounts.get(folder.id) ?? 0,
     }));
-}
+};
 
 export const createFolder = async (input: CreateFolderInput): Promise<Folder> => {
     const userId = await getCurrentUserId();
@@ -114,11 +114,15 @@ export const createFolder = async (input: CreateFolderInput): Promise<Folder> =>
         data = retry.data;
         error = retry.error;
     }
+
     if (error) throw error;
     return data as Folder;
-}
+};
 
-export const updateFolder = async (folderId: string, input: UpdateFolderInput): Promise<Folder> => {
+export const updateFolder = async (
+    folderId: string,
+    input: UpdateFolderInput
+): Promise<Folder> => {
     const userId = await getCurrentUserId();
     const updates: Record<string, unknown> = {};
 
@@ -129,8 +133,13 @@ export const updateFolder = async (folderId: string, input: UpdateFolderInput): 
         }
         updates.name = cleanName;
     }
+
     if (typeof input.color === "string" && input.color.trim()) {
         updates.color = input.color.trim();
+    }
+
+    if (Object.keys(updates).length === 0) {
+        throw new Error("No valid folder updates provided.");
     }
 
     const { data, error } = await supabase
@@ -143,7 +152,7 @@ export const updateFolder = async (folderId: string, input: UpdateFolderInput): 
 
     if (error) throw error;
     return data as Folder;
-}
+};
 
 export const deleteFolder = async (folderId: string): Promise<void> => {
     const userId = await getCurrentUserId();
@@ -155,4 +164,4 @@ export const deleteFolder = async (folderId: string): Promise<void> => {
         .eq("user_id", userId);
 
     if (error) throw error;
-}
+};

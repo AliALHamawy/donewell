@@ -1,7 +1,4 @@
-
-import SectionOfNotes from "@/components/myComponents/SectionOfNotes";
-import SectionOfTasks from "@/components/myComponents/SectionOfTasks";
-import Toggler from "@/components/myComponents/Toggler";
+import FoldersHub from "@/components/myComponents/FoldersHub";
 import WorkspaceView from "@/components/myComponents/WorkspaceView";
 import { ClientProviders } from "@/store/ClientProviders";
 
@@ -20,8 +17,9 @@ export default async function Home({ searchParams }: PageProps) {
     <ClientProviders initialView={currentView}>
 
       <div className="max-w-4xl w-full m-auto flex flex-col items-start justify-center gap-8 p-3">
-        <Toggler />
-        <WorkspaceView />
+        
+        {/* <WorkspaceView /> */}
+        <FoldersHub />
       </div>
     </ClientProviders>
     </>

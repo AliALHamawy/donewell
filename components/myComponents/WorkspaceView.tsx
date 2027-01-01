@@ -5,7 +5,8 @@ import SectionOfTasks from "@/components/myComponents/SectionOfTasks";
 import SectionOfNotes from "@/components/myComponents/SectionOfNotes";
 import { useSearchParams } from "next/dist/client/components/navigation";
 import { useEffect } from "react";
-import { setView } from "@/store/viewSlice";
+import { setView, setActiveFolderId } from "@/store/slices/viewSlice";
+import Toggler from "@/components/MyComponents/Toggler";
 
 export default function WorkspaceView() {
     const dispatch = useAppDispatch();
@@ -24,6 +25,7 @@ export default function WorkspaceView() {
 
     return (
         <>
+        <Toggler />
             {activeView === "tasks" ? <SectionOfTasks /> : <SectionOfNotes />}
         </>
     );

@@ -1,7 +1,7 @@
 "use client";
 import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setView } from "@/store/viewSlice"
+import { setView } from "@/store/slices/viewSlice"
 import { useRouter, useSearchParams } from "next/navigation";
 
 const Toggler = () => {

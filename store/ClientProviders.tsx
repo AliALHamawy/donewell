@@ -2,7 +2,7 @@
 
 import { ReactNode, useRef } from "react";
 import { store } from "./store";
-import { setInitialView } from "./viewSlice";
+import { setInitialView } from "./slices/viewSlice";
 import { Provider } from "react-redux";
 
 interface ClientProvidersProps {

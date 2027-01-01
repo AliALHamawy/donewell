@@ -1,8 +1,10 @@
 import { configureStore } from "@reduxjs/toolkit";
-import viewReducer from "./viewSlice";
+import viewReducer from "./slices/viewSlice";
+import foldersReducer from "./slices/foldersSlice";
 export const store = configureStore({
     reducer: {
         view: viewReducer,
+        folders: foldersReducer,
     }
 })
 
