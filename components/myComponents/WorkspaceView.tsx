@@ -63,7 +63,7 @@ export default function WorkspaceView({
 
     return (
         <div className="flex w-full flex-col gap-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 ">
+            <div className="flex flex-nowrap items-center justify-between gap-1 ">
                 <div className="flex items-center gap-1 sm:gap-3">
                     <Link
                         href="/"
@@ -74,7 +74,7 @@ export default function WorkspaceView({
                     </Link>
 
                     {currentFolder && (
-                        <div className="flex items-center gap-2 text-sm sm:text-md">
+                        <div className="hidden sm:flex items-center gap-2 text-sm sm:text-md">
                             /
                             <span
                                 className={`inline-block size-2.5 shrink-0 rounded-full ${accent.textClass.replace(
