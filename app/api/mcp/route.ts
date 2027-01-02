@@ -60,12 +60,78 @@ async function resolveUserIdFromAuthHeader(
   return data.user_id as string;
 }
 
+async function resolveDefaultFolderId(
+  supabaseAdmin: ReturnType<typeof getSupabaseAdmin>,
+  userId: string
+): Promise<string | null> {
+  const { data, error } = await supabaseAdmin
+    .from("folders")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("is_default", true)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return String(data.id);
+}
+
 const TOOLS_DEFINITION = [
+  // --- FOLDERS ---
+  {
+    name: "get_folders",
+    description:
+      "Get all folders for the authenticated user, including pinned status, color, default flag, and task/note counts.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        include_counts: { type: "boolean", default: true },
+      },
+    },
+  },
+  {
+    name: "create_folder",
+    description: "Create a new folder for the authenticated user.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        color: { type: "string" },
+        is_pinned: { type: "boolean", default: false },
+      },
+      required: ["name"],
+    },
+  },
+  {
+    name: "update_folder",
+    description: "Update a folder's name, color, or pinned status.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        folder_id: { type: "string" },
+        name: { type: "string" },
+        color: { type: "string" },
+        is_pinned: { type: "boolean" },
+      },
+      required: ["folder_id"],
+    },
+  },
+  {
+    name: "delete_folder",
+    description: "Delete a non-default folder permanently.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        folder_id: { type: "string" },
+      },
+      required: ["folder_id"],
+    },
+  },
+
   // --- TASKS ---
   {
     name: "get_tasks",
     description:
-      "Get tasks for the authenticated user, optionally filtered by status (all, active, completed) or search text.",
+      "Get tasks for the authenticated user, optionally filtered by status (all, active, completed), folder_id, or search text.",
     inputSchema: {
       type: "object",
       properties: {
@@ -74,17 +140,20 @@ const TOOLS_DEFINITION = [
           enum: ["all", "active", "completed"],
           default: "all",
         },
+        folder_id: { type: "string" },
         search: { type: "string" },
       },
     },
   },
   {
     name: "add_task",
-    description: "Create a new task for the authenticated user.",
+    description:
+      "Create a new task for the authenticated user, optionally scoped to a folder_id (falls back to default folder if omitted).",
     inputSchema: {
       type: "object",
       properties: {
         title: { type: "string" },
+        folder_id: { type: "string" },
       },
       required: ["title"],
     },
@@ -103,14 +172,15 @@ const TOOLS_DEFINITION = [
   },
   {
     name: "edit_task",
-    description: "Update the title of an existing task.",
+    description: "Update the title and/or folder_id of an existing task.",
     inputSchema: {
       type: "object",
       properties: {
         task_id: { type: ["string", "number"] },
         title: { type: "string" },
+        folder_id: { type: ["string", "null"] },
       },
-      required: ["task_id", "title"],
+      required: ["task_id"],
     },
   },
   {
@@ -129,35 +199,40 @@ const TOOLS_DEFINITION = [
   {
     name: "get_notes",
     description:
-      "Get notes for the authenticated user, optionally filtered by search query.",
+      "Get notes for the authenticated user, optionally filtered by folder_id or search query.",
     inputSchema: {
       type: "object",
       properties: {
+        folder_id: { type: "string" },
         search: { type: "string" },
       },
     },
   },
   {
     name: "add_note",
-    description: "Create a new note with an optional title and content.",
+    description:
+      "Create a new note with an optional title, content, and optional folder_id (falls back to default folder if omitted).",
     inputSchema: {
       type: "object",
       properties: {
         title: { type: "string" },
         content: { type: "string" },
+        folder_id: { type: "string" },
       },
       required: ["content"],
     },
   },
   {
     name: "edit_note",
-    description: "Update an existing note's title and/or content.",
+    description:
+      "Update an existing note's title, content, and/or folder_id.",
     inputSchema: {
       type: "object",
       properties: {
         note_id: { type: "string" },
         title: { type: "string" },
         content: { type: "string" },
+        folder_id: { type: ["string", "null"] },
       },
       required: ["note_id"],
     },
@@ -179,22 +254,181 @@ async function executeTool(
   userId: string,
   name: string,
   rawArgs: unknown
-): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean }> {
+): Promise<{
+  content: Array<{ type: "text"; text: string }>;
+  isError?: boolean;
+}> {
   const args = (rawArgs ?? {}) as Record<string, any>;
   const supabaseAdmin = getSupabaseAdmin();
 
   try {
     switch (name) {
+      // --- FOLDERS ---
+      case "get_folders": {
+        const includeCounts = args.include_counts !== false;
+
+        const { data: folders, error } = await supabaseAdmin
+          .from("folders")
+          .select(
+            "id, name, color, is_pinned, is_default, created_at, updated_at"
+          )
+          .eq("user_id", userId)
+          .order("is_pinned", { ascending: false })
+          .order("created_at", { ascending: true });
+
+        if (error) throw error;
+
+        if (!includeCounts || !folders?.length) {
+          return {
+            content: [
+              { type: "text", text: JSON.stringify(folders ?? [], null, 2) },
+            ],
+          };
+        }
+
+        const [tasksRes, notesRes] = await Promise.all([
+          supabaseAdmin
+            .from("tasks")
+            .select("folder_id")
+            .eq("user_id", userId),
+          supabaseAdmin
+            .from("notes")
+            .select("folder_id")
+            .eq("user_id", userId),
+        ]);
+
+        if (tasksRes.error) throw tasksRes.error;
+        if (notesRes.error) throw notesRes.error;
+
+        const taskCounts = new Map<string, number>();
+        for (const row of tasksRes.data ?? []) {
+          if (!row.folder_id) continue;
+          const key = String(row.folder_id);
+          taskCounts.set(key, (taskCounts.get(key) ?? 0) + 1);
+        }
+
+        const noteCounts = new Map<string, number>();
+        for (const row of notesRes.data ?? []) {
+          if (!row.folder_id) continue;
+          const key = String(row.folder_id);
+          noteCounts.set(key, (noteCounts.get(key) ?? 0) + 1);
+        }
+
+        const enriched = folders.map((f) => ({
+          ...f,
+          tasks_count: taskCounts.get(String(f.id)) ?? 0,
+          notes_count: noteCounts.get(String(f.id)) ?? 0,
+        }));
+
+        return {
+          content: [{ type: "text", text: JSON.stringify(enriched, null, 2) }],
+        };
+      }
+
+      case "create_folder": {
+        const folderName = String(args.name ?? "").trim();
+        if (!folderName) throw new Error("Folder name is required.");
+
+        const insertPayload: Record<string, any> = {
+          name: folderName,
+          user_id: userId,
+          is_pinned: Boolean(args.is_pinned ?? false),
+          is_default: false,
+        };
+        if (args.color) insertPayload.color = String(args.color).trim();
+
+        const { data, error } = await supabaseAdmin
+          .from("folders")
+          .insert([insertPayload])
+          .select(
+            "id, name, color, is_pinned, is_default, created_at, updated_at"
+          )
+          .single();
+
+        if (error) throw error;
+        return {
+          content: [
+            { type: "text", text: `Folder created: ${JSON.stringify(data)}` },
+          ],
+        };
+      }
+
+      case "update_folder": {
+        const folderId = String(args.folder_id ?? "").trim();
+        if (!folderId) throw new Error("folder_id is required.");
+
+        const updateData: Record<string, any> = {
+          updated_at: new Date().toISOString(),
+        };
+        if (args.name !== undefined) {
+          const trimmed = String(args.name).trim();
+          if (!trimmed) throw new Error("Folder name cannot be empty.");
+          updateData.name = trimmed;
+        }
+        if (args.color !== undefined) updateData.color = String(args.color).trim();
+        if (args.is_pinned !== undefined) {
+          updateData.is_pinned = Boolean(args.is_pinned);
+        }
+
+        const { data, error } = await supabaseAdmin
+          .from("folders")
+          .update(updateData)
+          .eq("id", folderId)
+          .eq("user_id", userId)
+          .select(
+            "id, name, color, is_pinned, is_default, created_at, updated_at"
+          )
+          .single();
+
+        if (error) throw error;
+        return {
+          content: [
+            { type: "text", text: `Folder updated: ${JSON.stringify(data)}` },
+          ],
+        };
+      }
+
+      case "delete_folder": {
+        const folderId = String(args.folder_id ?? "").trim();
+        if (!folderId) throw new Error("folder_id is required.");
+
+        const { data: existing, error: readErr } = await supabaseAdmin
+          .from("folders")
+          .select("id, is_default")
+          .eq("id", folderId)
+          .eq("user_id", userId)
+          .single();
+
+        if (readErr || !existing) throw new Error("Folder not found.");
+        if (existing.is_default) {
+          throw new Error("Cannot delete the default folder.");
+        }
+
+        const { error } = await supabaseAdmin
+          .from("folders")
+          .delete()
+          .eq("id", folderId)
+          .eq("user_id", userId);
+
+        if (error) throw error;
+        return {
+          content: [{ type: "text", text: `Folder ${folderId} deleted.` }],
+        };
+      }
+
+      // --- TASKS ---
       case "get_tasks": {
         const status = (args.status as string) || "all";
         const search = args.search as string | undefined;
+        const folderId = args.folder_id as string | undefined;
 
         let query = supabaseAdmin
           .from("tasks")
-          .select("id, title, is_completed, created_at")
+          .select("id, title, is_completed, folder_id, created_at")
           .eq("user_id", userId)
           .order("created_at", { ascending: false });
 
+        if (folderId) query = query.eq("folder_id", folderId);
         if (status === "active") query = query.eq("is_completed", false);
         if (status === "completed") query = query.eq("is_completed", true);
         if (search) query = query.ilike("title", `%${search}%`);
@@ -210,10 +444,22 @@ async function executeTool(
         const title = String(args.title ?? "").trim();
         if (!title) throw new Error("Task title is required.");
 
+        const folderId =
+          args.folder_id !== undefined && args.folder_id !== null
+            ? String(args.folder_id).trim() || null
+            : await resolveDefaultFolderId(supabaseAdmin, userId);
+
         const { data, error } = await supabaseAdmin
           .from("tasks")
-          .insert([{ title, is_completed: false, user_id: userId }])
-          .select("id, title, is_completed, created_at")
+          .insert([
+            {
+              title,
+              is_completed: false,
+              user_id: userId,
+              folder_id: folderId,
+            },
+          ])
+          .select("id, title, is_completed, folder_id, created_at")
           .single();
 
         if (error) throw error;
@@ -233,7 +479,7 @@ async function executeTool(
           .update({ is_completed: isCompleted })
           .eq("id", taskId)
           .eq("user_id", userId)
-          .select("id, title, is_completed, created_at")
+          .select("id, title, is_completed, folder_id, created_at")
           .single();
 
         if (error) throw error;
@@ -246,15 +492,27 @@ async function executeTool(
 
       case "edit_task": {
         const taskId = args.task_id;
-        const title = String(args.title ?? "").trim();
-        if (!title) throw new Error("New task title is required.");
+        const updateData: Record<string, any> = {};
+
+        if (args.title !== undefined) {
+          const title = String(args.title).trim();
+          if (!title) throw new Error("New task title cannot be empty.");
+          updateData.title = title;
+        }
+        if (args.folder_id !== undefined) {
+          updateData.folder_id = args.folder_id;
+        }
+
+        if (Object.keys(updateData).length === 0) {
+          throw new Error("Provide title or folder_id to update.");
+        }
 
         const { data, error } = await supabaseAdmin
           .from("tasks")
-          .update({ title })
+          .update(updateData)
           .eq("id", taskId)
           .eq("user_id", userId)
-          .select("id, title, is_completed, created_at")
+          .select("id, title, is_completed, folder_id, created_at")
           .single();
 
         if (error) throw error;
@@ -280,15 +538,18 @@ async function executeTool(
         };
       }
 
+      // --- NOTES ---
       case "get_notes": {
         const search = args.search as string | undefined;
+        const folderId = args.folder_id as string | undefined;
 
         let query = supabaseAdmin
           .from("notes")
-          .select("id, title, content, created_at")
+          .select("id, title, content, folder_id, created_at")
           .eq("user_id", userId)
           .order("created_at", { ascending: false });
 
+        if (folderId) query = query.eq("folder_id", folderId);
         if (search) {
           query = query.or(
             `title.ilike.%${search}%,content.ilike.%${search}%`
@@ -307,10 +568,15 @@ async function executeTool(
         const content = String(args.content ?? "").trim();
         if (!content) throw new Error("Note content is required.");
 
+        const folderId =
+          args.folder_id !== undefined && args.folder_id !== null
+            ? String(args.folder_id).trim() || null
+            : await resolveDefaultFolderId(supabaseAdmin, userId);
+
         const { data, error } = await supabaseAdmin
           .from("notes")
-          .insert([{ title, content, user_id: userId }])
-          .select("id, title, content, created_at")
+          .insert([{ title, content, user_id: userId, folder_id: folderId }])
+          .select("id, title, content, folder_id, created_at")
           .single();
 
         if (error) throw error;
@@ -323,17 +589,21 @@ async function executeTool(
 
       case "edit_note": {
         const noteId = String(args.note_id ?? "");
-        const updateData: Record<string, string> = {};
+        const updateData: Record<string, any> = {};
         if (args.title !== undefined) updateData.title = String(args.title);
-        if (args.content !== undefined)
+        if (args.content !== undefined) {
           updateData.content = String(args.content);
+        }
+        if (args.folder_id !== undefined) {
+          updateData.folder_id = args.folder_id;
+        }
 
         const { data, error } = await supabaseAdmin
           .from("notes")
           .update(updateData)
           .eq("id", noteId)
           .eq("user_id", userId)
-          .select("id, title, content, created_at")
+          .select("id, title, content, folder_id, created_at")
           .single();
 
         if (error) throw error;
@@ -374,7 +644,7 @@ function createMcpServer(userId: string) {
   const server = new Server(
     {
       name: "donewell-mcp",
-      version: "1.0.0",
+      version: "1.1.0",
     },
     {
       capabilities: {
@@ -426,7 +696,6 @@ export async function POST(req: Request) {
     );
   }
 
-  // الإشعارات (Notifications) ليس لها id ولا تتطلب JSON-RPC result
   if (body && typeof body.method === "string" && body.id === undefined) {
     return new NextResponse(null, { status: 202 });
   }
@@ -451,7 +720,7 @@ export async function POST(req: Request) {
         },
         serverInfo: {
           name: "donewell-mcp",
-          version: "1.0.0",
+          version: "1.1.0",
         },
       },
     });
@@ -479,7 +748,6 @@ export async function POST(req: Request) {
     });
   }
 
-  // تهيئة Server كمرجع قياسي لأي ميثود أخرى
   void createMcpServer(userId);
 
   return NextResponse.json({
@@ -496,6 +764,7 @@ export async function GET() {
   return NextResponse.json({
     status: "ok",
     server: "donewell-mcp",
+    version: "1.1.0",
     auth: "per-user Bearer token",
     tools: TOOLS_DEFINITION.map((t) => t.name),
   });
