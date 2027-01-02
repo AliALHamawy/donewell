@@ -10,13 +10,15 @@ interface TaskType {
     title: string;
     is_completed: boolean;
     user_id: string;
+    folder_id?: string | null;
 }
 
 interface TaskFormProps {
+    folderId?: string;
     onTaskAdded?: (newTask: TaskType) => void;
 }
 
-const TaskForm = ({ onTaskAdded }: TaskFormProps) => {
+const TaskForm = ({ folderId, onTaskAdded }: TaskFormProps) => {
     const [task, setTask] = useState<string>("");
     const [loading, setLoading] = useState<boolean>(false);
 
@@ -36,7 +38,9 @@ const TaskForm = ({ onTaskAdded }: TaskFormProps) => {
 
         setLoading(true);
         try {
-            const { data: { user } } = await supabase.auth.getUser();
+            const {
+                data: { user },
+            } = await supabase.auth.getUser();
             if (!user) {
                 toast.add({
                     type: "error",
@@ -46,15 +50,24 @@ const TaskForm = ({ onTaskAdded }: TaskFormProps) => {
                 return;
             }
 
+            const payload: {
+                title: string;
+                is_completed: boolean;
+                user_id: string;
+                folder_id?: string;
+            } = {
+                title: task.trim(),
+                is_completed: false,
+                user_id: user.id,
+            };
+
+            if (folderId) {
+                payload.folder_id = folderId;
+            }
+
             const { data, error } = await supabase
                 .from("tasks")
-                .insert([
-                    {
-                        title: task.trim(),
-                        is_completed: false,
-                        user_id: user.id,
-                    },
-                ])
+                .insert([payload])
                 .select()
                 .single();
 

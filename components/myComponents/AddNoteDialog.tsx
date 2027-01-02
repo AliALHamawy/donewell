@@ -1,4 +1,5 @@
-"use client"
+"use client";
+
 import { useState, useEffect } from "react";
 import {
     Dialog,
@@ -6,7 +7,7 @@ import {
     DialogHeader,
     DialogTitle,
     DialogDescription,
-    DialogClose
+    DialogClose,
 } from "@/components/ui/dialog";
 import { Loader2 } from "lucide-react";
 import { createNote, updateNote } from "@/app/actions/notes";
@@ -14,35 +15,39 @@ import { createNote, updateNote } from "@/app/actions/notes";
 interface AddNoteDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    folderId?: string;
     onNoteAdded?: (updatedNote?: any) => void;
     noteToEdit?: any;
 }
 
-const AddNoteDialog = ({ open, onOpenChange, onNoteAdded, noteToEdit }: AddNoteDialogProps) => {
-    const [title, setTitle] = useState<string>('');
-    const [content, setContent] = useState<string>('');
+const AddNoteDialog = ({
+    open,
+    onOpenChange,
+    folderId,
+    onNoteAdded,
+    noteToEdit,
+}: AddNoteDialogProps) => {
+    const [title, setTitle] = useState<string>("");
+    const [content, setContent] = useState<string>("");
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
 
-    // تعبئة الحقول فقط عند فتح النافذة بناءً على الملاحظة المراد تعديلها أو تركها فارغة للإضافة
     useEffect(() => {
         if (open) {
             if (noteToEdit) {
-                setTitle(noteToEdit.title || '');
-                setContent(noteToEdit.content || '');
+                setTitle(noteToEdit.title || "");
+                setContent(noteToEdit.content || "");
             } else {
-                setTitle('');
-                setContent('');
+                setTitle("");
+                setContent("");
             }
             setError(null);
         }
     }, [open, noteToEdit]);
 
     const handleOpenChange = (isOpen: boolean) => {
-        // إذا أردت تفريغ الحقول فقط عند الإغلاق التام للنافذة
         if (!isOpen) {
             setError(null);
-            // ملاحظة: لا نفرغ title و content هنا فجأة لكي لا نحذف بيانات المستخدم إذا حصل رندر مفاجئ
         }
         onOpenChange(isOpen);
     };
@@ -52,8 +57,13 @@ const AddNoteDialog = ({ open, onOpenChange, onNoteAdded, noteToEdit }: AddNoteD
         setError(null);
 
         const formData = new FormData();
-        formData.append('title', title);
-        formData.append('content', content);
+        formData.append("title", title);
+        formData.append("content", content);
+
+        const targetFolderId = noteToEdit?.folder_id ?? folderId;
+        if (targetFolderId) {
+            formData.append("folder_id", targetFolderId);
+        }
 
         let result;
         if (noteToEdit) {
@@ -68,7 +78,10 @@ const AddNoteDialog = ({ open, onOpenChange, onNoteAdded, noteToEdit }: AddNoteD
             setError(result.error);
         } else {
             onOpenChange(false);
-            onNoteAdded?.();
+            const savedNote =
+                (result as { note?: any } | undefined)?.note ??
+                (result as { data?: any } | undefined)?.data;
+            onNoteAdded?.(savedNote);
         }
     };
 
@@ -87,7 +100,6 @@ const AddNoteDialog = ({ open, onOpenChange, onNoteAdded, noteToEdit }: AddNoteD
                 <div className="space-y-4 pt-2">
                     {error && <p className="text-red-500 text-xs">{error}</p>}
 
-                    {/* حقل العنوان */}
                     <input
                         type="text"
                         placeholder="Title (optional)"
@@ -96,7 +108,6 @@ const AddNoteDialog = ({ open, onOpenChange, onNoteAdded, noteToEdit }: AddNoteD
                         className="w-full rounded-md border border-emerald-500/50 bg-background px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-foreground placeholder:text-muted-foreground"
                     />
 
-                    {/* حقل المحتوى */}
                     <textarea
                         placeholder="Write your note..."
                         rows={6}
@@ -105,7 +116,6 @@ const AddNoteDialog = ({ open, onOpenChange, onNoteAdded, noteToEdit }: AddNoteD
                         className="w-full rounded-md border border-emerald-500/50 bg-background px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-foreground placeholder:text-muted-foreground resize-none"
                     />
 
-                    {/* الأزرار */}
                     <div className="flex justify-end gap-3 pt-2">
                         <DialogClose
                             disabled={isSubmitting}
@@ -124,8 +134,10 @@ const AddNoteDialog = ({ open, onOpenChange, onNoteAdded, noteToEdit }: AddNoteD
                                     <Loader2 className="size-4 animate-spin" />
                                     {noteToEdit ? "Saving..." : "Adding..."}
                                 </>
+                            ) : noteToEdit ? (
+                                "Save changes"
                             ) : (
-                                noteToEdit ? "Save changes" : "Add note"
+                                "Add note"
                             )}
                         </button>
                     </div>

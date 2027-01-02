@@ -1,48 +1,56 @@
 "use client";
+
 import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setView } from "@/store/slices/viewSlice"
-import { useRouter, useSearchParams } from "next/navigation";
+import { setView } from "@/store/slices/viewSlice";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 const Toggler = () => {
-    const activeView = useAppSelector((state) => state.view.activeView)
-    const dispatch = useAppDispatch()
-    const router = useRouter()
-    const SearchParams = useSearchParams()
+    const activeView = useAppSelector((state) => state.view.activeView);
+    const dispatch = useAppDispatch();
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
 
-    const hasndleSwitch = (view: "tasks" | "notes") => {
+    const handleSwitch = (view: "tasks" | "notes") => {
+        dispatch(setView(view));
 
-        dispatch(setView(view))
+        const params = new URLSearchParams(searchParams.toString());
+        params.set("tab", view);
+        params.delete("tap");
 
-        router.push(`?tab=${view}`, { scroll: false });
-
-    }
+        const query = params.toString();
+        router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    };
 
     return (
         <div className="flex rounded-lg bg-muted p-1 gap-px" aria-label="Task filters">
             <button
-                onClick={() => hasndleSwitch("tasks")}
-                className={cn("inline-flex items-center justify-center whitespace-nowrap font-medium cursor-pointer transition-colors h-8 rounded-md px-3 text-xs" ,
+                type="button"
+                onClick={() => handleSwitch("tasks")}
+                className={cn(
+                    "inline-flex items-center justify-center whitespace-nowrap font-medium cursor-pointer transition-colors h-8 rounded-md px-3 text-xs",
                     activeView === "tasks"
                         ? "bg-card/60 text-secondary-foreground shadow-sm"
                         : "hover:bg-accent hover:text-accent-foreground"
-                    )}
+                )}
             >
                 Tasks
             </button>
             <button
-                onClick={() => hasndleSwitch("notes")}
-                className={cn("inline-flex items-center justify-center whitespace-nowrap font-medium cursor-pointer transition-colors h-8 rounded-md px-3 text-xs" ,
+                type="button"
+                onClick={() => handleSwitch("notes")}
+                className={cn(
+                    "inline-flex items-center justify-center whitespace-nowrap font-medium cursor-pointer transition-colors h-8 rounded-md px-3 text-xs",
                     activeView === "notes"
                         ? "bg-card/60 text-secondary-foreground shadow-sm"
                         : "hover:bg-accent hover:text-accent-foreground"
-                    )}
+                )}
             >
                 Notes
             </button>
-            
-        </div >
-    )
-}
+        </div>
+    );
+};
 
-export default Toggler
+export default Toggler;

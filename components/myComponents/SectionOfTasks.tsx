@@ -1,13 +1,21 @@
 import TaskHeading from "@/components/myComponents/TaskHeading";
 import TasksSection from "@/components/myComponents/TasksSection";
 
-const SectionOfTasks = () => {
-    return (
-        <>
-            <TaskHeading title="MY TASKS" subtitle="What needs doing?" description="One clear list for a focused day." />
-            <TasksSection />
-        </>
-    )
+interface SectionOfTasksProps {
+    folderId?: string;
 }
 
-export default SectionOfTasks
+const SectionOfTasks = ({ folderId }: SectionOfTasksProps) => {
+    return (
+        <>
+            <TaskHeading
+                title="MY TASKS"
+                subtitle="What needs doing?"
+                description="One clear list for a focused day."
+            />
+            <TasksSection folderId={folderId} />
+        </>
+    );
+};
+
+export default SectionOfTasks;

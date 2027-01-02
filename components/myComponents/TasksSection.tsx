@@ -6,34 +6,51 @@ import TaskForm from "@/components/myComponents/TaskForm";
 import { supabase } from "@/lib/supabaseClient";
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { useAppDispatch } from "@/store/hooks";
+import { adjustFolderCount } from "@/store/slices/foldersSlice";
 
 interface TaskType {
     id: string;
-    title: string;       // تم تعديلها لتوافق عمود Supabase
-    is_completed: boolean; // تم تعديلها لتوافق عمود Supabase
+    title: string;
+    is_completed: boolean;
     user_id: string;
+    folder_id?: string | null;
 }
 
-const TasksSection = () => {
+interface TasksSectionProps {
+    folderId?: string;
+}
+
+const TasksSection = ({ folderId }: TasksSectionProps) => {
+    const dispatch = useAppDispatch();
+
     const [tasks, setTasks] = useState<TaskType[]>([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState<"all" | "active" | "completed">("all");
     const [searchQuery, setSearchQuery] = useState("");
 
-    const fetchTasks = async () => {
+    const fetchTasks = useCallback(async () => {
         try {
             setLoading(true);
-            const { data: { user } } = await supabase.auth.getUser();
+            const {
+                data: { user },
+            } = await supabase.auth.getUser();
             if (!user) {
                 setTasks([]);
                 return;
             }
 
-            const { data, error } = await supabase
+            let query = supabase
                 .from("tasks")
                 .select("*")
                 .eq("user_id", user.id)
                 .order("created_at", { ascending: false });
+
+            if (folderId) {
+                query = query.eq("folder_id", folderId);
+            }
+
+            const { data, error } = await query;
 
             if (error) throw error;
             setTasks(data || []);
@@ -42,49 +59,89 @@ const TasksSection = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [folderId]);
 
     useEffect(() => {
-        fetchTasks();
+        let isMounted = true;
+        let channel: ReturnType<typeof supabase.channel> | null = null;
 
-        // 💡 الاستماع للتغيرات في جدول tasks عبر Supabase Realtime
-        const channel = supabase
-            .channel("public:tasks")
-            .on(
-                "postgres_changes",
-                { event: "*", schema: "public", table: "tasks" },
-                (payload) => {
-                    if (payload.eventType === "INSERT") {
-                        const newTask = payload.new as TaskType;
-                        setTasks((prev) => {
-                            if (prev.some((t) => t.id === newTask.id)) return prev;
-                            return [newTask, ...prev];
-                        });
-                    } else if (payload.eventType === "UPDATE") {
-                        const updatedTask = payload.new as TaskType;
-                        setTasks((prev) =>
-                            prev.map((t) => (t.id === updatedTask.id ? updatedTask : t))
-                        );
-                    } else if (payload.eventType === "DELETE") {
-                        const deletedId = payload.old.id;
-                        setTasks((prev) => prev.filter((t) => t.id !== deletedId));
+        const init = async () => {
+            await fetchTasks();
+
+            const {
+                data: { user },
+            } = await supabase.auth.getUser();
+            if (!user || !isMounted) return;
+
+            channel = supabase
+                .channel(`public:tasks:${user.id}:${folderId ?? "all"}`)
+                .on(
+                    "postgres_changes",
+                    {
+                        event: "*",
+                        schema: "public",
+                        table: "tasks",
+                        filter: `user_id=eq.${user.id}`,
+                    },
+                    (payload) => {
+                        if (payload.eventType === "INSERT") {
+                            const newTask = payload.new as TaskType;
+                            if (folderId && newTask.folder_id !== folderId) return;
+
+                            setTasks((prev) => {
+                                if (prev.some((t) => t.id === newTask.id)) return prev;
+                                return [newTask, ...prev];
+                            });
+                        } else if (payload.eventType === "UPDATE") {
+                            const updatedTask = payload.new as TaskType;
+                            if (folderId && updatedTask.folder_id !== folderId) {
+                                setTasks((prev) => prev.filter((t) => t.id !== updatedTask.id));
+                                return;
+                            }
+
+                            setTasks((prev) =>
+                                prev.map((t) => (t.id === updatedTask.id ? updatedTask : t))
+                            );
+                        } else if (payload.eventType === "DELETE") {
+                            const deletedId = payload.old.id;
+                            setTasks((prev) => prev.filter((t) => t.id !== deletedId));
+                        }
                     }
-                }
-            )
-            .subscribe();
+                )
+                .subscribe();
+        };
+
+        void init();
 
         return () => {
-            supabase.removeChannel(channel);
+            isMounted = false;
+            if (channel) {
+                supabase.removeChannel(channel);
+            }
         };
-    }, []);
+    }, [fetchTasks, folderId]);
 
-    // إضافة مهمة محلياً فوراً
-    const handleTaskAdded = useCallback((newTask: TaskType) => {
-        setTasks((prev) => {
-            if (prev.some((t) => t.id === newTask.id)) return prev;
-            return [newTask, ...prev];
-        });
-    }, []);
+    // إضافة مهمة محلياً فوراً وتحديث عدّاد الفولدر
+    const handleTaskAdded = useCallback(
+        (newTask: TaskType) => {
+            const targetFolderId = newTask.folder_id ?? folderId;
+
+            setTasks((prev) => {
+                if (prev.some((t) => t.id === newTask.id)) return prev;
+                if (targetFolderId) {
+                    dispatch(
+                        adjustFolderCount({
+                            folderId: targetFolderId,
+                            kind: "tasks",
+                            delta: 1,
+                        })
+                    );
+                }
+                return [newTask, ...prev];
+            });
+        },
+        [dispatch, folderId]
+    );
 
     // تحديث حالة المهمة محلياً (Optimistic Update)
     const handleStatusChange = useCallback((updatedTask: TaskType) => {
@@ -93,10 +150,26 @@ const TasksSection = () => {
         );
     }, []);
 
-    // حذف المهمة محلياً
-    const handleTaskDeleted = useCallback((deletedId: string) => {
-        setTasks((prev) => prev.filter((t) => t.id !== deletedId));
-    }, []);
+    // حذف المهمة محلياً وتحديث عدّاد الفولدر
+    const handleTaskDeleted = useCallback(
+        (deletedId: string) => {
+            setTasks((prev) => {
+                const target = prev.find((t) => t.id === deletedId);
+                const targetFolderId = target?.folder_id ?? folderId;
+                if (target && targetFolderId) {
+                    dispatch(
+                        adjustFolderCount({
+                            folderId: targetFolderId,
+                            kind: "tasks",
+                            delta: -1,
+                        })
+                    );
+                }
+                return prev.filter((t) => t.id !== deletedId);
+            });
+        },
+        [dispatch, folderId]
+    );
 
     const filteredTasks = tasks.filter((item) => {
         const matchesFilter =
@@ -118,7 +191,7 @@ const TasksSection = () => {
     return (
         <div className="flex w-full flex-col gap-3">
             {/* نموذج الإضافة */}
-            <TaskForm onTaskAdded={handleTaskAdded} />
+            <TaskForm folderId={folderId} onTaskAdded={handleTaskAdded} />
 
             {/* أزرار الفلاتر والبحث */}
             <div className="flex flex-col md:flex-row gap-2 w-full justify-between mt-2">
