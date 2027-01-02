@@ -18,10 +18,14 @@ export async function getNotes() {
 }
 
 export async function createNote(formData: FormData) {
-    const title = formData.get("title") as string;
-    const content = formData.get("content") as string;
+    const title = formData.get("title") as string | null;
+    const content = formData.get("content") as string | null;
+    const rawFolderId = formData.get("folder_id");
+    const folderId =
+        typeof rawFolderId === "string" && rawFolderId.trim() !== ""
+            ? rawFolderId.trim()
+            : null;
 
-    // الشرط الجديد: الوصف إجباري، أما العنوان فاختياري
     if (!content || content.trim() === "") {
         return { error: "Please write content for the note" };
     }
@@ -31,21 +35,25 @@ export async function createNote(formData: FormData) {
         return { error: "You must be logged in to add a note" };
     }
 
-    const { error } = await supabase.from("notes").insert([
-        {
-            title: title && title.trim() !== "" ? title : null, // إذا تركه فارغاً يُحفظ كـ null
-            content: content,
-            user_id: user.id,
-        },
-    ]);
+    const { data: note, error } = await supabase
+        .from("notes")
+        .insert([
+            {
+                title: title && title.trim() !== "" ? title.trim() : null,
+                content: content.trim(),
+                folder_id: folderId,
+                user_id: user.id,
+            },
+        ])
+        .select("*")
+        .single();
 
     if (error) {
         return { error: error.message };
     }
 
-    return { success: true };
+    return { success: true, note };
 }
-
 
 export async function deleteNote(id: string) {
     const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -57,7 +65,7 @@ export async function deleteNote(id: string) {
         .from("notes")
         .delete()
         .eq("id", id)
-        .eq("user_id", user.id); // للتأكد أن المستخدم يحذف ملاحظاته الخاصة فقط للأمان
+        .eq("user_id", user.id);
 
     if (error) {
         return { error: error.message };
@@ -67,10 +75,15 @@ export async function deleteNote(id: string) {
 }
 
 export async function updateNote(id: string, formData: FormData) {
-    const title = formData.get("title") as string;
-    const content = formData.get("content") as string;
+    const title = formData.get("title") as string | null;
+    const content = formData.get("content") as string | null;
+    const hasFolderId = formData.has("folder_id");
+    const rawFolderId = formData.get("folder_id");
+    const folderId =
+        typeof rawFolderId === "string" && rawFolderId.trim() !== ""
+            ? rawFolderId.trim()
+            : null;
 
-    // الوصف إجباري أيضاً عند التعديل
     if (!content || content.trim() === "") {
         return { error: "Please write content for the note" };
     }
@@ -80,18 +93,30 @@ export async function updateNote(id: string, formData: FormData) {
         return { error: "You must be logged in to update a note" };
     }
 
-    const { error } = await supabase
+    const updatePayload: {
+        title: string | null;
+        content: string;
+        folder_id?: string | null;
+    } = {
+        title: title && title.trim() !== "" ? title.trim() : null,
+        content: content.trim(),
+    };
+
+    if (hasFolderId) {
+        updatePayload.folder_id = folderId;
+    }
+
+    const { data: note, error } = await supabase
         .from("notes")
-        .update({
-            title: title && title.trim() !== "" ? title : null,
-            content: content,
-        })
+        .update(updatePayload)
         .eq("id", id)
-        .eq("user_id", user.id); // ضمان أن المستخدم يملك الملاحظة
+        .eq("user_id", user.id)
+        .select("*")
+        .single();
 
     if (error) {
         return { error: error.message };
     }
 
-    return { success: true };
+    return { success: true, note };
 }
