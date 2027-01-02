@@ -57,7 +57,7 @@ export default function SwitchFolderMenu({
         <DropdownMenu>
             <DropdownMenuTrigger
                 className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-2 rounded-sm border border-border bg-card px-3 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                    "inline-flex h-8 cursor-pointer items-center gap-2 rounded-sm border border-border bg-card px-2 sm:px-3 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                     className
                 )}
             >

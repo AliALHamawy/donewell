@@ -64,7 +64,7 @@ export default function WorkspaceView({
     return (
         <div className="flex w-full flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3 ">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1 sm:gap-3">
                     <Link
                         href="/"
                         className="group inline-flex items-center gap-1 rounded-md  px-2 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary/30 hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
@@ -74,7 +74,7 @@ export default function WorkspaceView({
                     </Link>
 
                     {currentFolder && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 text-sm sm:text-md">
                             /
                             <span
                                 className={`inline-block size-2.5 shrink-0 rounded-full ${accent.textClass.replace(
@@ -82,7 +82,7 @@ export default function WorkspaceView({
                                     "bg-"
                                 )}`}
                             />
-                            <h1 className="text-md font-medium text-foreground">
+                            <h1 className="text-sm sm:text-md font-medium text-foreground">
                                 {currentFolder.name}
                             </h1>
                         </div>
