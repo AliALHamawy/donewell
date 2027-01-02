@@ -24,7 +24,7 @@ const Toggler = () => {
     };
 
     return (
-        <div className="flex rounded-lg bg-muted p-1 gap-px" aria-label="Task filters">
+        <div className="flex rounded-lg bg-muted p-1 gap-px w-fit" aria-label="Task filters">
             <button
                 type="button"
                 onClick={() => handleSwitch("tasks")}

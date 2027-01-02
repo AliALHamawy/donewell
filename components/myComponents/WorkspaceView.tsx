@@ -11,6 +11,7 @@ import { getFolderAccent } from "@/lib/folders";
 import SectionOfTasks from "@/components/myComponents/SectionOfTasks";
 import SectionOfNotes from "@/components/myComponents/SectionOfNotes";
 import Toggler from "@/components/myComponents/Toggler";
+import SwitchFolderMenu from "./SwitchFolderMenu";
 
 interface WorkspaceViewProps {
     folderId: string;
@@ -62,30 +63,34 @@ export default function WorkspaceView({
 
     return (
         <div className="flex w-full flex-col gap-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 ">
                 <div className="flex items-center gap-3">
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="group inline-flex items-center gap-1 rounded-md  px-2 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary/30 hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
                     >
-                        <ArrowLeft className="size-4" />
-                        Folders
+                        <ArrowLeft className="size-4 transition-transform duration-300 ease-in-out group-hover:-translate-x-1" />
+                        Back to folders
                     </Link>
 
                     {currentFolder && (
                         <div className="flex items-center gap-2">
-                            <Folder
-                                className={`size-5 rounded border p-0.5 ${accent.bgSoftClass} ${accent.borderSoftClass} ${accent.textClass}`}
+                            /
+                            <span
+                                className={`inline-block size-2.5 shrink-0 rounded-full ${accent.textClass.replace(
+                                    "text-",
+                                    "bg-"
+                                )}`}
                             />
-                            <h1 className="text-lg font-semibold">
+                            <h1 className="text-md font-medium text-foreground">
                                 {currentFolder.name}
                             </h1>
                         </div>
                     )}
                 </div>
-
-                <Toggler />
+                <SwitchFolderMenu currentFolderId={folderId}/>
             </div>
+            <Toggler />
 
             {isMissingFolder ? (
                 <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
