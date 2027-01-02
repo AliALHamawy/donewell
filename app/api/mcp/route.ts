@@ -55,7 +55,7 @@ async function resolveUserIdFromAuthHeader(
     .from("mcp_tokens")
     .update({ last_used_at: new Date().toISOString() })
     .eq("id", data.id)
-    .then(() => {});
+    .then(() => { });
 
   return data.user_id as string;
 }
@@ -329,8 +329,16 @@ async function executeTool(
         const folderName = String(args.name ?? "").trim();
         if (!folderName) throw new Error("Folder name is required.");
 
+        const baseSlug = folderName
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "");
+        const slug = baseSlug || `folder-${Date.now()}`;
+
         const insertPayload: Record<string, any> = {
           name: folderName,
+          slug,
           user_id: userId,
           is_pinned: Boolean(args.is_pinned ?? false),
           is_default: false,
@@ -341,7 +349,7 @@ async function executeTool(
           .from("folders")
           .insert([insertPayload])
           .select(
-            "id, name, color, is_pinned, is_default, created_at, updated_at"
+            "id, name, slug, color, is_pinned, is_default, created_at, updated_at"
           )
           .single();
 
