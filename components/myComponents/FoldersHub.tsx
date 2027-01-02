@@ -9,6 +9,7 @@ import FolderDialog from "./FolderDialog";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { fetchFolders } from "@/store/slices/foldersSlice";
 import type { FolderWithCounts } from "@/types/folders";
+import { LayoutGroup, motion } from "motion/react";
 
 const FoldersHub = () => {
     const dispatch = useAppDispatch();
@@ -48,15 +49,24 @@ const FoldersHub = () => {
                 ) : folders.length === 0 ? (
                     <NoFolders />
                 ) : (
-                    <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {folders.map((folder) => (
-                            <FolderCard
-                                key={folder.id}
-                                folder={folder}
-                                // onEdit={(target) => setEditingFolder(target)}
-                            />
-                        ))}
-                    </div>
+                    <LayoutGroup>
+                        <motion.div
+                            layout
+                            className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                        >
+                            {folders.map((folder) => (
+                                <motion.div
+                                    key={folder.id}
+                                    layout="position"
+                                    transition={{
+                                        layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+                                    }}
+                                >
+                                    <FolderCard folder={folder} />
+                                </motion.div>
+                            ))}
+                        </motion.div>
+                    </LayoutGroup>
                 )}
             </div>
 

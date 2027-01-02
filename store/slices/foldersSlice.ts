@@ -133,7 +133,7 @@ export const foldersSlice = createSlice({
             })
             .addCase(fetchFolders.fulfilled, (state, action) => {
                 state.status = "succeeded";
-                state.items = action.payload;
+                state.items = sortFolders(action.payload);
             })
             .addCase(fetchFolders.rejected, (state, action) => {
                 state.status = "failed";
@@ -146,7 +146,7 @@ export const foldersSlice = createSlice({
             })
             .addCase(createFolderThunk.fulfilled, (state, action) => {
                 state.mutating = false;
-                state.items.unshift(action.payload);
+                state.items = sortFolders([action.payload, ...state.items]);
             })
             .addCase(createFolderThunk.rejected, (state, action) => {
                 state.mutating = false;
@@ -159,14 +159,16 @@ export const foldersSlice = createSlice({
             })
             .addCase(updateFolderThunk.fulfilled, (state, action) => {
                 state.mutating = false;
-                const idx = state.items.findIndex((f) => f.id === action.payload.id);
-                if (idx !== -1) {
-                    state.items[idx] = {
-                        ...action.payload,
-                        tasks_count: state.items[idx].tasks_count,
-                        notes_count: state.items[idx].notes_count,
-                    };
-                }
+                const nextItems = state.items.map((folder) =>
+                    folder.id === action.payload.id
+                        ? {
+                            ...action.payload,
+                            tasks_count: folder.tasks_count,
+                            notes_count: folder.notes_count,
+                        }
+                        : folder
+                );
+                state.items = sortFolders(nextItems);
             })
             .addCase(updateFolderThunk.rejected, (state, action) => {
                 state.mutating = false;
@@ -187,6 +189,17 @@ export const foldersSlice = createSlice({
             });
     },
 });
+
+const sortFolders = (list: FolderWithCounts[]): FolderWithCounts[] =>
+    [...list].sort((a, b) => {
+        if (Boolean(a.is_pinned) !== Boolean(b.is_pinned)) {
+            return a.is_pinned ? -1 : 1;
+        }
+        if (Boolean(a.is_default) !== Boolean(b.is_default)) {
+            return a.is_default ? -1 : 1;
+        }
+        return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+    });
 
 export const { clearFolders, adjustFolderCount } = foldersSlice.actions;
 export default foldersSlice.reducer;
